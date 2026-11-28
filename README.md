@@ -97,7 +97,7 @@ frontend/src/
   components/        PdfViewer, HighlightsPanel, Graph, ...
 ```
 
-## Database design notes (for the viva)
+## Database design notes
 
 **Tables (21):** users, papers, paper_files, paper_reading_state, reading_sessions, collections, collection_members,
 paper_collections, highlights, highlight_collections, notes, highlight_comments, paper_attributes,

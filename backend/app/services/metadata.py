@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 import httpx
 from fastapi import HTTPException
 
-HEADERS = {"User-Agent": "Scholarly/1.0 (student DBMS project)"}
+HEADERS = {"User-Agent": "Scholarly/1.0"}
 
 ARXIV_RE = re.compile(
     r"(?:arxiv\.org/(?:abs|pdf)/|10\.48550/arxiv\.|^arxiv:|^)(\d{4}\.\d{4,5}|[a-z\-]+(?:\.[A-Z]{2})?/\d{7})(?:v\d+)?(?:\.pdf)?$",
