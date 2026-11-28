@@ -35,6 +35,8 @@ export default function Concepts() {
               edges={graph.edges}
               selectedId={selected}
               highlightIds={selected ? chainIds(selected, graph.edges) : null}
+              showLabel={(n) => graph.nodes.length <= 15 || n.id === selected || n.deps >= 2 ||
+                (selected && chainIds(selected, graph.edges).includes(n.id))}
               onNodeClick={(n) => setSelected(n.id)}
               nodeColor={(n) => DIFFICULTY_COLOR[n.difficulty] || '#2a78d6'}
               nodeSize={(n) => 5 + Math.min(n.deps, 6)}
@@ -43,7 +45,7 @@ export default function Concepts() {
           <div className="row small muted">
             {Object.entries(DIFFICULTY_COLOR).map(([k, c]) => <span key={k} className="row"><span className="dot" style={{ background: c }} />{k}</span>)}
             <span className="row"><span className="dot" style={{ background: '#2a78d6' }} />unspecified</span>
-            <span>· bigger node = more concepts depend on it</span>
+            <span>· bigger node = more concepts depend on it · hover a dot for its name; click one to light up its path</span>
           </div>
         </div>
         <div className="card side-panel stack">

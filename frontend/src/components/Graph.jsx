@@ -32,9 +32,11 @@ export default function Graph({ nodes, edges, onNodeClick, selectedId, highlight
   useEffect(() => {
     fitted.current = false
     settled.current = false
-    // Spread nodes out so labels don't overlap: longer links, stronger repulsion.
-    fg.current?.d3Force('link')?.distance(80)
-    fg.current?.d3Force('charge')?.strength(-160)
+    // Spread nodes out so labels don't overlap. Bigger graphs get more room, and repulsion
+    // only reaches so far, so a lone node isn't flung away and shrinks everything else.
+    const n = nodes.length
+    fg.current?.d3Force('link')?.distance(n > 20 ? 110 : 80)
+    fg.current?.d3Force('charge')?.strength(n > 20 ? -420 : -160).distanceMax(300)
     fg.current?.d3ReheatSimulation()
   }, [data])
   const fit = () => {
