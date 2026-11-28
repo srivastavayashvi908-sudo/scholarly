@@ -8,26 +8,31 @@ from . import llm
 
 DIFFICULTIES = {"beginner", "intermediate", "advanced"}
 RELATIONS = {"introduces", "assumes"}
-MAX_CONCEPTS = 45
-MAX_PAPER_CONCEPTS = 12   # the AI sometimes tags far more than the 5-10 asked for
+# Small on purpose: a graph a student can take in at a glance beats a complete one.
+MAX_CONCEPTS = 15
+MAX_PAPER_CONCEPTS = 7        # concepts the paper itself uses (the AI often tags more than asked)
+MAX_PREREQS_PER_CONCEPT = 3
 
 SYSTEM = """You build prerequisite graphs that help students prepare to read research papers.
 
+Keep the graph SMALL and focused. A student should be able to take it in at a glance.
+
 Given a paper, do two things:
-1. List the 5-10 key concepts a reader must understand to follow THIS paper. Mark each one
+1. List the 4-7 key concepts a reader must understand to follow THIS paper. Mark each one
    "introduces" if the paper itself proposes it, otherwise "assumes". Only these key
    concepts get a paper_relation; every other concept has "paper_relation": null.
-2. For every concept, list its direct prerequisites: the more basic concepts a student must
-   understand first. Add each prerequisite as a concept too, with its own prerequisites,
-   and keep going down to fundamentals such as Linear algebra, Probability or Calculus,
-   at most 4 levels below the paper's concepts.
+2. For a key concept, list its direct prerequisites ONLY if a reader would genuinely be lost
+   without them. Go at most 2 levels below the key concepts, and stop at what a first-year
+   undergraduate in the paper's field already knows. Never include school-level or
+   general subjects such as "Basic physics", "Basic chemistry", "Mathematics" or "Statistics".
+   Most concepts should have 0-2 prerequisites, and many should have none.
 
 Rules:
 - A prerequisite is always strictly more basic than the concept that needs it. No cycles.
 - Use short, standard, singular names, e.g. "Self-attention", "Gradient descent".
 - If a concept matches one in the student's existing list, use that exact existing name.
 - Every name used in a "prerequisites" list must also appear as a concept.
-- At most 25 concepts in total. Descriptions under 15 words.
+- At most 12 concepts in total, and at most 3 prerequisites per concept. Descriptions under 15 words.
 
 Reply with JSON only, no markdown, in exactly this shape:
 {"concepts": [{"name": "...", "description": "one short sentence",
@@ -55,7 +60,7 @@ def extract(title: str, abstract: str, body: str, existing_names: list[str]) -> 
         f"The student's existing concepts: {', '.join(existing_names[:150]) or '(none yet)'}"
     )
     # Kept small on purpose: Groq's free tier allows ~8000 tokens per minute (prompt + answer).
-    raw = llm.chat(SYSTEM, prompt, max_tokens=4800, reasoning_effort="low")
+    raw = llm.chat(SYSTEM, prompt, max_tokens=3500, reasoning_effort="low")
     return clean(parse_json(raw))
 
 
@@ -83,7 +88,7 @@ def clean(data: dict) -> list[dict]:
             "description": tidy(c.get("description") or "", limit=200) or None,
             "difficulty": c.get("difficulty") if c.get("difficulty") in DIFFICULTIES else None,
             "relation": c.get("paper_relation") if c.get("paper_relation") in RELATIONS else None,
-            "prerequisites": [tidy(p) for p in c.get("prerequisites") or [] if str(p).strip()],
+            "prerequisites": [tidy(p) for p in c.get("prerequisites") or [] if str(p).strip()][:MAX_PREREQS_PER_CONCEPT],
         })
     # A prerequisite the AI forgot to list as a concept still becomes one.
     for c in list(out):
@@ -97,4 +102,10 @@ def clean(data: dict) -> list[dict]:
         c["relation"] = None
     if not out:
         raise HTTPException(502, "The AI didn't find any concepts. Please try again.")
-    return out[:MAX_CONCEPTS]
+    # If the AI still sent too many, keep the paper's own concepts first, then the rest in order.
+    out.sort(key=lambda c: c["relation"] is None)
+    keep = out[:MAX_CONCEPTS]
+    names = {concept_key(c["name"]) for c in keep}
+    for c in keep:   # drop prerequisite links to concepts that were cut
+        c["prerequisites"] = [q for q in c["prerequisites"] if concept_key(q) in names]
+    return keep
